@@ -1,0 +1,875 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SentinelX | Investigation Center</title>
+
+    <style>
+        :root {
+            --bg: #0b1220;
+            --panel: #111c2e;
+            --border: #26364d;
+            --text: #e5edf7;
+            --muted: #94a3b8;
+            --blue: #38bdf8;
+            --red: #ef4444;
+            --orange: #f59e0b;
+            --green: #22c55e;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Arial, sans-serif;
+        }
+
+        .container {
+            max-width: 1250px;
+            margin: auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            margin-bottom: 5px;
+        }
+
+        .subtitle, .muted {
+            color: var(--muted);
+        }
+
+        select, button {
+            padding: 11px 15px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: var(--panel);
+            color: var(--text);
+            cursor: pointer;
+        }
+
+        button {
+            background: #0369a1;
+            border: none;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: #0284c7;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .metric {
+            font-size: 28px;
+            font-weight: bold;
+            margin-top: 12px;
+        }
+
+        .label {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        h2 {
+            font-size: 19px;
+            margin-top: 0;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 6px 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            font-weight: bold;
+            background: #334155;
+        }
+
+        .critical, .high {
+            color: #fca5a5;
+            background: #451a1a;
+        }
+
+        .medium {
+            color: #fcd34d;
+            background: #422006;
+        }
+
+        .low {
+            color: #86efac;
+            background: #14532d;
+        }
+
+        .timeline-item {
+            border-left: 2px solid var(--blue);
+            padding: 5px 15px 18px;
+            margin-left: 8px;
+        }
+
+        .finding, .action {
+            padding: 13px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .finding:last-child, .action:last-child {
+            border-bottom: none;
+        }
+
+        .two-columns {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        #message {
+            margin-bottom: 15px;
+            color: var(--muted);
+        }
+
+        @media(max-width: 800px) {
+            .grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .two-columns {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media(max-width: 480px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+
+            body {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <header>
+        <div>
+            <h1>&#128737; SentinelX</h1>
+            <div class="subtitle">Security Investigation Center</div>
+        </div>
+
+        <div>
+            <select id="scenario">
+                <option value="suspicious">Suspicious Scenario</option>
+                <option value="approved">Approved Change Scenario</option>
+            </select>
+
+            <button onclick="loadReport()">Run Investigation</button>
+        </div>
+    </header>
+
+    <!-- SentinelX v0.5: Investigation History -->
+    <section class="panel" id="historyPanel">
+        <h2>Investigation History</h2>
+        <p class="muted">Previously saved security investigations.</p>
+
+        <button onclick="saveCurrentInvestigation()">
+            Save Current Investigation
+        </button>
+
+        <button onclick="loadHistory()">
+            Refresh History
+        </button>
+
+        <div id="historyMessage" class="muted"></div>
+
+        <div style="overflow-x:auto">
+            <table style="width:100%; margin-top:15px; border-collapse:collapse">
+                <thead>
+                    <tr>
+                        <th>Scenario</th>
+                        <th>Incident ID</th>
+                        <th>Risk</th>
+                        <th>Severity</th>
+                        <th>Date</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="historyTable">
+                    <tr><td colspan="6">Loading history...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <!-- End Investigation History -->
+
+
+    <div id="message">Loading investigation...</div>
+
+    <section class="grid">
+
+        <div class="panel">
+            <div class="label">Risk Score</div>
+            <div class="metric" id="risk">--</div>
+            <div class="muted">Out of 100</div>
+        </div>
+
+        <div class="panel">
+            <div class="label">Severity</div>
+            <div class="metric" id="severity">--</div>
+        </div>
+
+        <div class="panel">
+            <div class="label">Findings</div>
+            <div class="metric" id="findingCount">--</div>
+        </div>
+
+        <div class="panel">
+            <div class="label">Investigation Status</div>
+            <div class="metric" id="status">--</div>
+        </div>
+
+    </section>
+
+    <section class="panel">
+        <h2>Incident Overview</h2>
+        <p><span class="label">Incident ID:</span> <span id="incidentId">--</span></p>
+        <p><span class="label">Identity:</span> <span id="actor">--</span></p>
+        <p><span class="label">Account:</span> <span id="account">--</span></p>
+        <p id="summary" class="muted">--</p>
+    </section>
+
+    <section class="panel">
+        <h2>Approval Assessment</h2>
+        <p>
+            <span class="label">Approval Status:</span>
+            <span class="badge" id="approvalStatus">--</span>
+        </p>
+        <p><span class="label">Change Tickets:</span> <span id="tickets">--</span></p>
+        <p id="approvalMessage" class="muted"></p>
+    </section>
+
+    <section class="panel">
+        <h2>Investigation Timeline</h2>
+        <div id="timeline"></div>
+    </section>
+
+    
+    <section class="two-columns">
+
+    <div class="panel">
+        <h2>Evidence & Findings</h2>
+        <p class="muted">Select a finding to inspect its supporting evidence.</p>
+        <div id="findings"></div>
+    </div>
+
+    <div class="panel">
+        <h2>Evidence Explorer</h2>
+        <div id="evidenceDetails">
+            <p class="muted">
+                Select a finding to view its original security events.
+            </p>
+        </div>
+    </div>
+
+</section>
+
+<section class="panel">
+    <h2>Recommended Actions</h2>
+    <div id="actions"></div>
+</section>    
+
+        <div class="panel">
+            <h2>Recommended Actions</h2>
+            <div id="actions"></div>
+        </div>
+
+    </section>
+
+    <section class="panel">
+        <h2>Investigation Gaps</h2>
+        <ul id="gaps"></ul>
+    </section>
+
+    <section class="panel">
+        <h2>Report Limitations</h2>
+        <ul id="limitations"></ul>
+    </section>
+
+</div>
+
+
+<section class="panel" id="caseManagementPanel">
+    <h2>Case Management</h2>
+    <p class="muted">Assign analysts, manage investigation status and maintain case notes.</p>
+
+    <label class="label">Investigation History ID</label>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 20px;">
+        <input id="caseHistoryId" type="text"
+            placeholder="Paste investigation history ID"
+            style="flex:1;min-width:250px;padding:11px;border-radius:7px;">
+        <button onclick="loadCase()">Load Case</button>
+    </div>
+
+    <div id="caseMessage" class="muted">No case loaded.</div>
+
+    <div class="two-columns">
+        <div>
+            <label class="label">Assigned Analyst</label>
+            <input id="caseAnalyst" type="text"
+                placeholder="Enter analyst name"
+                style="width:100%;padding:11px;margin:10px 0;">
+
+            <label class="label">Case Status</label>
+            <select id="caseStatus" style="width:100%;margin:10px 0;">
+                <option>Open</option>
+                <option>In Progress</option>
+                <option>Closed</option>
+            </select>
+
+            <button onclick="updateCase()">Save Case Details</button>
+        </div>
+
+        <div>
+            <label class="label">Investigation Note</label>
+            <input id="noteAuthor" type="text"
+                placeholder="Author name"
+                style="width:100%;padding:11px;margin:10px 0;">
+
+            <textarea id="noteContent"
+                placeholder="Write investigation notes..."
+                rows="4"
+                style="width:100%;padding:11px;margin:10px 0;"></textarea>
+
+            <button onclick="addCaseNote()">Add Note</button>
+        </div>
+    </div>
+
+    <hr style="border-color:var(--border);margin:25px 0;">
+
+    <h3>Investigation Notes</h3>
+    <div id="caseNotes" class="muted">No notes loaded.</div>
+
+    <h3 style="margin-top:25px;">Activity History</h3>
+    <div id="caseActivity" class="muted">No activity loaded.</div>
+</section>
+
+<script>
+
+async function loadReport(savedReport = null, savedScenario = null) {
+
+    const scenario = savedScenario || document.getElementById("scenario").value;
+    const message = document.getElementById("message");
+
+    message.textContent = "Running investigation...";
+
+    try {
+
+        let report;
+        let reportsGenerated = 1;
+
+        if (savedReport) {
+            report = savedReport;
+        } else {
+            const response = await fetch(
+                `/api/v1/demo/investigation-report?scenario=${encodeURIComponent(scenario)}`
+            );
+
+            if (!response.ok) {
+                throw new Error(`API returned HTTP ${response.status}`);
+            }
+
+            const data = await response.json();
+
+            if (!data.reports || data.reports.length === 0) {
+                throw new Error("No investigation reports were generated.");
+            }
+
+            report = data.reports[0];
+            reportsGenerated = data.reports_generated;
+        }
+
+        const incident = report.incident;
+        const approval = report.approval_assessment;
+
+        document.getElementById("risk").textContent =
+            `${incident.risk_score}/100`;
+
+        document.getElementById("severity").innerHTML =
+            `<span class="badge ${incident.severity}">
+                ${incident.severity.toUpperCase()}
+            </span>`;
+
+        document.getElementById("findingCount").textContent =
+            report.evidence_analysis.findings.length;
+
+        document.getElementById("status").textContent =
+            incident.status.toUpperCase();
+
+        document.getElementById("incidentId").textContent =
+            incident.incident_id;
+
+        document.getElementById("actor").textContent =
+            incident.actor;
+
+        document.getElementById("account").textContent =
+            incident.account_id;
+
+        document.getElementById("summary").textContent =
+            incident.summary;
+
+        document.getElementById("approvalStatus").textContent =
+            approval.status.toUpperCase();
+
+        document.getElementById("tickets").textContent =
+            approval.change_tickets.join(", ") || "None";
+
+        document.getElementById("approvalMessage").textContent =
+            approval.message;
+
+        // Timeline
+        document.getElementById("timeline").innerHTML =
+            report.timeline.map(event => `
+                <div class="timeline-item">
+                    <strong>${event.event_name}</strong>
+                    <p class="muted">${new Date(event.timestamp).toLocaleString()}</p>
+                    <p>Actor: ${escapeHTML(event.actor)}</p>
+                    <p>Event ID: ${escapeHTML(event.event_id)}</p>
+                    <p>Source IP: ${escapeHTML(event.source_ip)}</p>
+                </div>
+            `).join("");
+
+        // Findings and interactive Evidence Explorer
+const findings = report.evidence_analysis.findings;
+
+document.getElementById("findings").innerHTML =
+    findings.map((finding, index) => `
+        <div class="finding" style="cursor:pointer"
+             onclick="showEvidence(${index})">
+
+            <strong>${escapeHTML(finding.title)}</strong>
+
+            <p>
+                <span class="badge ${escapeHTML(finding.severity)}">
+                    ${escapeHTML(finding.severity.toUpperCase())}
+                </span>
+                Score: ${escapeHTML(finding.risk_score)}/100
+            </p>
+
+            <p class="muted">
+                ${escapeHTML(finding.explanation)}
+            </p>
+
+            <p class="label">
+                Evidence events: ${finding.evidence.length}
+            </p>
+        </div>
+    `).join("");
+
+window.currentFindings = findings;
+
+if (findings.length > 0) {
+    showEvidence(0);
+}
+// Recommended actions
+        document.getElementById("actions").innerHTML =
+            report.recommended_actions.map(action => `
+                <div class="action">${escapeHTML(action)}</div>
+            `).join("");
+
+        // Investigation gaps
+        document.getElementById("gaps").innerHTML =
+            report.investigation_gaps.map(gap => `
+                <li>${escapeHTML(gap)}</li>
+            `).join("");
+
+        // Limitations
+        document.getElementById("limitations").innerHTML =
+            report.limitations.map(item => `
+                <li>${escapeHTML(item)}</li>
+            `).join("");
+
+        message.textContent =
+            `Investigation completed. Scenario: ${scenario}. ` +
+            `Reports generated: ${reportsGenerated}.`;
+
+    } catch (error) {
+
+        message.textContent = `Error: ${error.message}`;
+        console.error(error);
+
+    }
+}
+
+async function saveCurrentInvestigation() {
+    const scenario = document.getElementById("scenario").value;
+    const historyMessage = document.getElementById("historyMessage");
+
+    historyMessage.textContent = "Saving investigation...";
+
+    try {
+        const response = await fetch(
+            `/api/v1/demo/investigations?scenario=${encodeURIComponent(scenario)}`,
+            { method: "POST" }
+        );
+
+        if (!response.ok) {
+            throw new Error(`API returned HTTP ${response.status}`);
+        }
+
+        const record = await response.json();
+
+        historyMessage.textContent =
+            `Investigation saved successfully. ID: ${record.history_id}`;
+
+        await loadHistory();
+
+    } catch (error) {
+        historyMessage.textContent = `Save failed: ${error.message}`;
+        console.error(error);
+    }
+}
+
+async function loadHistory() {
+    const table = document.getElementById("historyTable");
+    const historyMessage = document.getElementById("historyMessage");
+
+    table.innerHTML = '<tr><td colspan="6">Loading history...</td></tr>';
+
+    try {
+        const response = await fetch("/api/v1/demo/investigations");
+
+        if (!response.ok) {
+            throw new Error(`API returned HTTP ${response.status}`);
+        }
+
+        const data = await response.json();
+
+        if (!data.investigations || data.investigations.length === 0) {
+            table.innerHTML =
+                '<tr><td colspan="6">No saved investigations yet.</td></tr>';
+            return;
+        }
+
+        table.innerHTML = data.investigations.map(record => `
+            <tr>
+                <td>${escapeHTML(record.scenario)}</td>
+                <td>${escapeHTML(record.incident_id)}</td>
+                <td>${escapeHTML(record.risk_score)}/100</td>
+                <td>${escapeHTML(record.severity)}</td>
+                <td>${escapeHTML(new Date(record.created_at).toLocaleString())}</td>
+                <td>
+                    <button
+                        onclick="openSavedInvestigation('${escapeHTML(record.history_id)}')">
+                        Open
+                    </button>
+                </td>
+            </tr>
+        `).join("");
+
+        historyMessage.textContent =
+            `${data.total} saved investigation(s) found.`;
+
+    } catch (error) {
+        table.innerHTML =
+            '<tr><td colspan="6">Unable to load investigation history.</td></tr>';
+
+        historyMessage.textContent = error.message;
+        console.error(error);
+    }
+}
+
+async function openSavedInvestigation(historyId) {
+    const message = document.getElementById("message");
+
+    message.textContent = "Opening saved investigation...";
+
+    try {
+        const response = await fetch(
+            `/api/v1/demo/investigations/${encodeURIComponent(historyId)}`
+        );
+
+        if (!response.ok) {
+            throw new Error(`API returned HTTP ${response.status}`);
+        }
+
+        const record = await response.json();
+
+        await loadReport(record.report, record.scenario);
+
+        message.textContent =
+            `Saved investigation opened. Scenario: ${record.scenario}.`;
+
+    } catch (error) {
+        message.textContent = `Unable to open investigation: ${error.message}`;
+        console.error(error);
+    }
+}
+
+function showEvidence(index) {
+
+    const finding = window.currentFindings[index];
+
+    if (!finding) return;
+
+    const container = document.getElementById("evidenceDetails");
+
+    container.innerHTML = `
+        <h3>${escapeHTML(finding.title)}</h3>
+
+        <p><strong>Finding ID:</strong>
+        ${escapeHTML(finding.finding_id)}</p>
+
+        <p><strong>Rule:</strong>
+        ${escapeHTML(finding.rule_id)}</p>
+
+        <p><strong>Severity:</strong>
+        ${escapeHTML(finding.severity.toUpperCase())}</p>
+
+        <p><strong>Risk Score:</strong>
+        ${escapeHTML(finding.risk_score)}/100</p>
+
+        <p><strong>Confidence:</strong>
+        ${(Number(finding.confidence) * 100).toFixed(0)}%</p>
+
+        <p>${escapeHTML(finding.explanation)}</p>
+
+        <h3>Risk Factors</h3>
+
+        <ul>
+            ${finding.risk_factors.map(factor => `
+                <li>${escapeHTML(factor)}</li>
+            `).join("")}
+        </ul>
+
+        <h3>Supporting Security Events</h3>
+
+        ${finding.evidence.map(event => `
+            <div class="timeline-item">
+                <strong>${escapeHTML(event.event_name)}</strong>
+
+                <p>Event ID: ${escapeHTML(event.event_id)}</p>
+
+                <p>Timestamp:
+                ${escapeHTML(new Date(event.timestamp).toLocaleString())}</p>
+
+                <p>Actor: ${escapeHTML(event.actor)}</p>
+
+                <p>Source IP: ${escapeHTML(event.source_ip)}</p>
+
+                <p>Resource:
+                ${escapeHTML(event.resource_id || "Not specified")}</p>
+
+                <p>Outcome: ${escapeHTML(event.outcome)}</p>
+
+                <span class="badge">OBSERVED</span>
+            </div>
+        `).join("")}
+
+        <p class="muted">
+            These events are observed evidence associated with this finding.
+            Their chronological order does not independently establish
+            causation or malicious intent.
+        </p>
+    `;
+}
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[character]);
+}
+
+loadReport();
+loadHistory();
+
+</script>
+
+
+<script>
+let activeCaseHistoryId = "";
+
+function caseEscape(value) {
+    return String(value ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[c]);
+}
+
+async function loadCase() {
+    const id = document.getElementById("caseHistoryId").value.trim();
+    const message = document.getElementById("caseMessage");
+
+    if (!id) {
+        message.textContent = "Please enter an investigation History ID.";
+        return;
+    }
+
+    activeCaseHistoryId = id;
+    message.textContent = "Loading case...";
+
+    try {
+        const response = await fetch(
+            `/api/v1/demo/investigations/${encodeURIComponent(id)}/case`
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Unable to load case.");
+        }
+
+        document.getElementById("caseAnalyst").value =
+            data.assigned_analyst || "";
+
+        document.getElementById("caseStatus").value = data.status;
+
+        document.getElementById("caseNotes").innerHTML =
+            data.notes.length
+                ? data.notes.map(note => `
+                    <div class="timeline-item">
+                        <strong>${caseEscape(note.author)}</strong>
+                        <p>${caseEscape(note.content)}</p>
+                        <small class="muted">
+                            ${caseEscape(new Date(note.created_at).toLocaleString())}
+                        </small>
+                    </div>
+                `).join("")
+                : "<p>No investigation notes yet.</p>";
+
+        document.getElementById("caseActivity").innerHTML =
+            data.activity.length
+                ? data.activity.map(item => `
+                    <div class="timeline-item">
+                        <strong>${caseEscape(item.action)}</strong>
+                        <p>${caseEscape(item.description)}</p>
+                        <small class="muted">
+                            ${caseEscape(new Date(item.timestamp).toLocaleString())}
+                        </small>
+                    </div>
+                `).join("")
+                : "<p>No activity recorded.</p>";
+
+        message.textContent = "Case loaded successfully.";
+
+    } catch (error) {
+        message.textContent = "Error: " + error.message;
+    }
+}
+
+async function updateCase() {
+    if (!activeCaseHistoryId) {
+        alert("Load a case first.");
+        return;
+    }
+
+    const payload = {
+        assigned_analyst:
+            document.getElementById("caseAnalyst").value.trim() || null,
+        status: document.getElementById("caseStatus").value
+    };
+
+    try {
+        const response = await fetch(
+            `/api/v1/demo/investigations/${encodeURIComponent(activeCaseHistoryId)}/case`,
+            {
+                method: "PATCH",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify(payload)
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Case update failed.");
+        }
+
+        document.getElementById("caseMessage").textContent =
+            "Case updated successfully.";
+
+        await loadCase();
+
+    } catch (error) {
+        document.getElementById("caseMessage").textContent =
+            "Error: " + error.message;
+    }
+}
+
+async function addCaseNote() {
+    if (!activeCaseHistoryId) {
+        alert("Load a case first.");
+        return;
+    }
+
+    const author = document.getElementById("noteAuthor").value.trim();
+    const content = document.getElementById("noteContent").value.trim();
+
+    if (!author || !content) {
+        alert("Enter both author and note content.");
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `/api/v1/demo/investigations/${encodeURIComponent(activeCaseHistoryId)}/notes`,
+            {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({author, content})
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Unable to add note.");
+        }
+
+        document.getElementById("noteContent").value = "";
+        document.getElementById("caseMessage").textContent =
+            "Investigation note added successfully.";
+
+        await loadCase();
+
+    } catch (error) {
+        document.getElementById("caseMessage").textContent =
+            "Error: " + error.message;
+    }
+}
+</script>
+
+</body>
+</html>
